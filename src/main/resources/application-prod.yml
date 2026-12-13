@@ -1,0 +1,34 @@
+springdoc:
+  api-docs:
+    enabled: false
+  swagger-ui:
+    enabled: false
+
+secureauth:
+  jwt:
+    # No development defaults are permitted in production.
+    issuer: ${SECUREAUTH_JWT_ISSUER}
+    audience: ${SECUREAUTH_JWT_AUDIENCE}
+    key-id: ${SECUREAUTH_JWT_KEY_ID}
+    private-key-path: ${SECUREAUTH_JWT_PRIVATE_KEY_PATH}
+  auth:
+    refresh-cookie-secure: true
+  mfa:
+    cookie-secure: true
+  cors:
+    allowed-origins: ${SECUREAUTH_CORS_ALLOWED_ORIGINS}
+  security:
+    revocation-fail-open: false
+    # Enabled because production is expected to be served over HTTPS. The header is
+    # ignored by browsers on plain HTTP, and startup rejects production without it.
+    hsts-enabled: true
+
+logging:
+  structured:
+    format:
+      console: ecs
+
+management:
+  endpoint:
+    health:
+      show-details: never

@@ -1,0 +1,46 @@
+# Version control and local editor metadata
+.git
+.gitignore
+.idea
+.vscode
+*.iml
+
+# Build outputs, dependency caches, and local artifacts
+target
+**/target
+frontend
+node_modules
+**/node_modules
+dist
+**/dist
+.vite
+**/.vite
+*.tsbuildinfo
+*.log
+logs
+
+# Secrets and local environment files
+secrets
+.env
+.env.*
+*.pem
+*.key
+*.p12
+*.jks
+*.keystore
+
+# Test sources and test key material are never needed to build the runtime jar
+src/test
+
+# Machine-specific Maven wrapper configuration and wrapper scripts
+.mvn
+mvnw
+mvnw.cmd
+
+# Non-runtime documentation and tooling
+docs
+README.md
+scripts
+compose.yaml
+Dockerfile
+.dockerignore

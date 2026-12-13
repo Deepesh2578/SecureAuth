@@ -1,0 +1,23 @@
+spring:
+  jpa:
+    show-sql: false
+
+springdoc:
+  api-docs:
+    enabled: true
+  swagger-ui:
+    enabled: true
+
+secureauth:
+  auth:
+    refresh-cookie-name: sa_rt
+    refresh-cookie-secure: false
+  mfa:
+    cookie-name: sa_mfa
+    cookie-secure: false
+  cors:
+    allowed-origins: http://localhost:3000,http://localhost:5173
+
+logging:
+  level:
+    com.secureauth: DEBUG

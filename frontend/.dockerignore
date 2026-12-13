@@ -1,0 +1,16 @@
+# Dependencies and build output are recreated inside the image build
+node_modules
+dist
+.vite
+*.tsbuildinfo
+
+# Local environment files and VCS metadata
+.env
+.env.*
+.git
+.gitignore
+
+# Not needed by the production build
+README.md
+Dockerfile
+.dockerignore

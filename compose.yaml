@@ -1,0 +1,177 @@
+name: secureauth
+
+services:
+  postgres:
+    image: postgres:17.12-alpine3.24
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: "${POSTGRES_DB:-secureauth}"
+      POSTGRES_USER: "${POSTGRES_USER:-secureauth}"
+      POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}"
+      PGDATA: /var/lib/postgresql/data/pgdata
+      TZ: UTC
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    networks:
+      - app
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+    stop_grace_period: 30s
+    security_opt:
+      - no-new-privileges:true
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  redis:
+    image: redis:7.4.12-alpine3.22
+    restart: unless-stopped
+    command:
+      - redis-server
+      - --appendonly
+      - "yes"
+      - --requirepass
+      - "${REDIS_PASSWORD:?set REDIS_PASSWORD in .env}"
+    environment:
+      REDISCLI_AUTH: "${REDIS_PASSWORD:?set REDIS_PASSWORD in .env}"
+      TZ: UTC
+    volumes:
+      - redis-data:/data
+    networks:
+      - app
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli ping | grep -q PONG"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+    stop_grace_period: 10s
+    security_opt:
+      - no-new-privileges:true
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  backend:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: secureauth-backend:local
+    restart: unless-stopped
+    init: true
+    environment:
+      SPRING_PROFILES_ACTIVE: prod
+      TZ: UTC
+      SPRING_DATASOURCE_URL: "jdbc:postgresql://postgres:5432/${POSTGRES_DB:-secureauth}"
+      SPRING_DATASOURCE_USERNAME: "${POSTGRES_USER:-secureauth}"
+      SPRING_DATASOURCE_PASSWORD: "${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}"
+      SPRING_DATA_REDIS_HOST: redis
+      SPRING_DATA_REDIS_PORT: "6379"
+      SPRING_DATA_REDIS_PASSWORD: "${REDIS_PASSWORD:?set REDIS_PASSWORD in .env}"
+      SECUREAUTH_JWT_ISSUER: "${PUBLIC_ORIGIN:?set PUBLIC_ORIGIN in .env}"
+      SECUREAUTH_JWT_AUDIENCE: "${SECUREAUTH_JWT_AUDIENCE:-secureauth-api}"
+      SECUREAUTH_JWT_KEY_ID: "${SECUREAUTH_JWT_KEY_ID:-local-demo-2026-01}"
+      SECUREAUTH_JWT_PRIVATE_KEY_PATH: /run/secrets/jwt-private.pem
+      SECUREAUTH_CRYPTO_TOTP_ENC_KEY: "${SECUREAUTH_CRYPTO_TOTP_ENC_KEY:?set SECUREAUTH_CRYPTO_TOTP_ENC_KEY in .env}"
+      SECUREAUTH_CRYPTO_TOTP_ENC_KEY_ID: "${SECUREAUTH_CRYPTO_TOTP_ENC_KEY_ID:-local-demo-v1}"
+      SECUREAUTH_CRYPTO_RECOVERY_CODE_PEPPER: "${SECUREAUTH_CRYPTO_RECOVERY_CODE_PEPPER:?set SECUREAUTH_CRYPTO_RECOVERY_CODE_PEPPER in .env}"
+      SECUREAUTH_CORS_ALLOWED_ORIGINS: "${SECUREAUTH_CORS_ALLOWED_ORIGINS:?set SECUREAUTH_CORS_ALLOWED_ORIGINS in .env}"
+      SECUREAUTH_SECURITY_TRUSTED_PROXIES: "${PROXY_IP:-172.31.250.10}"
+      SECUREAUTH_SECURITY_FORWARDED_HEADER_POLICY: X_FORWARDED_FOR
+      SECUREAUTH_SECURITY_REVOCATION_FAIL_OPEN: "false"
+      SECUREAUTH_SECURITY_HSTS_ENABLED: "true"
+    secrets:
+      - source: jwt_private_key
+        target: jwt-private.pem
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      app:
+        ipv4_address: "${BACKEND_IP:-172.31.250.11}"
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    stop_grace_period: 40s
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8080/actuator/health/readiness >/dev/null || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 8
+      start_period: 90s
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  proxy:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      args:
+        VITE_API_BASE_URL: /
+    image: secureauth-frontend:local
+    restart: unless-stopped
+    depends_on:
+      backend:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:${APP_PORT:-8080}:8080"
+    networks:
+      edge: {}
+      app:
+        ipv4_address: "${PROXY_IP:-172.31.250.10}"
+    read_only: true
+    tmpfs:
+      - /tmp
+      - /var/cache/nginx
+      - /var/run
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    stop_grace_period: 20s
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8080/healthz >/dev/null || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+secrets:
+  jwt_private_key:
+    file: ./secrets/prod/jwt-private.pem
+
+networks:
+  edge:
+    driver: bridge
+  app:
+    driver: bridge
+    internal: true
+    ipam:
+      config:
+        - subnet: "${DOCKER_SUBNET:-172.31.250.0/24}"
+
+volumes:
+  postgres-data:
+  redis-data:

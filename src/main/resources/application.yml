@@ -1,0 +1,184 @@
+spring:
+  application:
+    name: secureauth
+
+  datasource:
+    url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5432/secureauth}
+    username: ${SPRING_DATASOURCE_USERNAME:secureauth}
+    password: ${SPRING_DATASOURCE_PASSWORD:}
+    hikari:
+      maximum-pool-size: ${SECUREAUTH_DB_POOL_SIZE:10}
+      minimum-idle: 2
+      connection-timeout: 5000
+      validation-timeout: 2000
+
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate:
+        jdbc:
+          time_zone: UTC
+        format_sql: false
+
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+
+  data:
+    redis:
+      host: ${SPRING_DATA_REDIS_HOST:localhost}
+      port: ${SPRING_DATA_REDIS_PORT:6379}
+      password: ${SPRING_DATA_REDIS_PASSWORD:}
+      timeout: 2s
+      connect-timeout: 2s
+
+  jackson:
+    default-property-inclusion: non_null
+    time-zone: UTC
+
+  mvc:
+    problemdetails:
+      enabled: true
+
+  servlet:
+    multipart:
+      # No endpoint currently consumes multipart data. Keep the alternate request path
+      # bounded by the same byte limit instead of relying on larger framework defaults.
+      max-file-size: ${SECUREAUTH_REQUEST_MAX_BODY_BYTES:65536}
+      max-request-size: ${SECUREAUTH_REQUEST_MAX_BODY_BYTES:65536}
+
+server:
+  port: ${SERVER_PORT:8080}
+  shutdown: graceful
+  # Forwarded headers are not trusted until proxy-aware client IP resolution is configured.
+  forward-headers-strategy: none
+  error:
+    include-message: never
+    include-stacktrace: never
+    include-binding-errors: never
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      probes:
+        enabled: true
+      group:
+        readiness:
+          # Readiness reflects the dependencies required to serve authenticated traffic.
+          # Liveness deliberately stays limited to the application lifecycle state.
+          include: readinessState,db,redis
+      show-details: never
+
+springdoc:
+  api-docs:
+    enabled: false
+  swagger-ui:
+    enabled: false
+
+logging:
+  level:
+    root: INFO
+    com.secureauth: INFO
+
+secureauth:
+  jwt:
+    issuer: ${SECUREAUTH_JWT_ISSUER:https://secureauth.local}
+    audience: ${SECUREAUTH_JWT_AUDIENCE:secureauth-api}
+    key-id: ${SECUREAUTH_JWT_KEY_ID:dev-2026-01}
+    private-key-path: ${SECUREAUTH_JWT_PRIVATE_KEY_PATH:./secrets/dev/jwt-private.pem}
+    access-token-ttl: ${SECUREAUTH_JWT_ACCESS_TOKEN_TTL:10m}
+    clock-skew: ${SECUREAUTH_JWT_CLOCK_SKEW:30s}
+
+  crypto:
+    totp-enc-key: ${SECUREAUTH_CRYPTO_TOTP_ENC_KEY:}
+    totp-enc-key-id: ${SECUREAUTH_CRYPTO_TOTP_ENC_KEY_ID:dev-v1}
+    recovery-code-pepper: ${SECUREAUTH_CRYPTO_RECOVERY_CODE_PEPPER:}
+
+  auth:
+    refresh-token-ttl: ${SECUREAUTH_AUTH_REFRESH_TOKEN_TTL:30d}
+    refresh-family-max-lifetime: ${SECUREAUTH_AUTH_REFRESH_FAMILY_MAX_LIFETIME:90d}
+    refresh-reuse-grace: ${SECUREAUTH_AUTH_REFRESH_REUSE_GRACE:10s}
+    bcrypt-strength: ${SECUREAUTH_AUTH_BCRYPT_STRENGTH:12}
+    password-min-length: ${SECUREAUTH_AUTH_PASSWORD_MIN_LENGTH:12}
+    password-max-length: ${SECUREAUTH_AUTH_PASSWORD_MAX_LENGTH:64}
+    failed-login-max-attempts: ${SECUREAUTH_AUTH_FAILED_LOGIN_MAX_ATTEMPTS:5}
+    failed-login-lock-duration: ${SECUREAUTH_AUTH_FAILED_LOGIN_LOCK_DURATION:15m}
+    refresh-cookie-name: "${SECUREAUTH_AUTH_REFRESH_COOKIE_NAME:__Secure-sa_rt}"
+    refresh-cookie-secure: ${SECUREAUTH_AUTH_REFRESH_COOKIE_SECURE:true}
+    refresh-cookie-same-site: ${SECUREAUTH_AUTH_REFRESH_COOKIE_SAME_SITE:Strict}
+    refresh-cookie-path: ${SECUREAUTH_AUTH_REFRESH_COOKIE_PATH:/api/v1/auth}
+
+  mfa:
+    issuer: ${SECUREAUTH_MFA_ISSUER:SecureAuth}
+    digits: ${SECUREAUTH_MFA_DIGITS:6}
+    period-seconds: ${SECUREAUTH_MFA_PERIOD_SECONDS:30}
+    window: ${SECUREAUTH_MFA_WINDOW:1}
+    pending-ttl: ${SECUREAUTH_MFA_PENDING_TTL:15m}
+    challenge-ttl: ${SECUREAUTH_MFA_CHALLENGE_TTL:5m}
+    max-attempts: ${SECUREAUTH_MFA_MAX_ATTEMPTS:5}
+    recovery-code-count: ${SECUREAUTH_MFA_RECOVERY_CODE_COUNT:10}
+    lock-duration: ${SECUREAUTH_MFA_LOCK_DURATION:15m}
+    cookie-name: "${SECUREAUTH_MFA_COOKIE_NAME:__Secure-sa_mfa}"
+    cookie-secure: ${SECUREAUTH_MFA_COOKIE_SECURE:true}
+    cookie-same-site: ${SECUREAUTH_MFA_COOKIE_SAME_SITE:Strict}
+    cookie-path: ${SECUREAUTH_MFA_COOKIE_PATH:/api/v1/auth}
+
+  rate-limit:
+    login-per-ip:
+      limit: ${SECUREAUTH_RATE_LIMIT_LOGIN_IP_LIMIT:20}
+      window: ${SECUREAUTH_RATE_LIMIT_LOGIN_IP_WINDOW:1m}
+    login-per-account:
+      limit: ${SECUREAUTH_RATE_LIMIT_LOGIN_ACCOUNT_LIMIT:5}
+      window: ${SECUREAUTH_RATE_LIMIT_LOGIN_ACCOUNT_WINDOW:1m}
+    register-per-ip:
+      limit: ${SECUREAUTH_RATE_LIMIT_REGISTER_IP_LIMIT:5}
+      window: ${SECUREAUTH_RATE_LIMIT_REGISTER_IP_WINDOW:1h}
+    mfa-challenge-per-ip:
+      limit: ${SECUREAUTH_RATE_LIMIT_MFA_CHALLENGE_IP_LIMIT:60}
+      window: ${SECUREAUTH_RATE_LIMIT_MFA_CHALLENGE_IP_WINDOW:1m}
+    mfa-verify-per-ticket:
+      limit: ${SECUREAUTH_RATE_LIMIT_MFA_TICKET_LIMIT:5}
+      window: ${SECUREAUTH_RATE_LIMIT_MFA_TICKET_WINDOW:5m}
+    mfa-enroll-per-user:
+      limit: ${SECUREAUTH_RATE_LIMIT_MFA_ENROLL_USER_LIMIT:5}
+      window: ${SECUREAUTH_RATE_LIMIT_MFA_ENROLL_USER_WINDOW:1h}
+    mfa-manage-per-user:
+      limit: ${SECUREAUTH_RATE_LIMIT_MFA_MANAGE_USER_LIMIT:10}
+      window: ${SECUREAUTH_RATE_LIMIT_MFA_MANAGE_USER_WINDOW:1h}
+    recovery-redeem-per-user:
+      limit: ${SECUREAUTH_RATE_LIMIT_RECOVERY_USER_LIMIT:5}
+      window: ${SECUREAUTH_RATE_LIMIT_RECOVERY_USER_WINDOW:1h}
+    refresh-per-session:
+      limit: ${SECUREAUTH_RATE_LIMIT_REFRESH_SESSION_LIMIT:30}
+      window: ${SECUREAUTH_RATE_LIMIT_REFRESH_SESSION_WINDOW:1m}
+
+  cors:
+    allowed-origins: ${SECUREAUTH_CORS_ALLOWED_ORIGINS:http://localhost:3000}
+
+  security:
+    revocation-fail-open: ${SECUREAUTH_SECURITY_REVOCATION_FAIL_OPEN:false}
+    # HSTS is disabled by default so local HTTP development is not pinned. The prod
+    # profile enables it explicitly and startup rejects production without it.
+    hsts-enabled: ${SECUREAUTH_SECURITY_HSTS_ENABLED:false}
+    trusted-proxies: []
+    # Selects the authoritative forwarding header when trusted proxies are configured.
+    # REJECT_AMBIGUOUS uses a header only when it is the sole header present or both
+    # headers resolve to the same validated chain; otherwise the socket peer is used.
+    forwarded-header-policy: ${SECUREAUTH_SECURITY_FORWARDED_HEADER_POLICY:REJECT_AMBIGUOUS}
+
+  request:
+    # Inclusive maximum request body size in bytes. Authentication payloads are far
+    # smaller; 64 KiB leaves room for future fields while bounding pre-controller work.
+    max-body-bytes: ${SECUREAUTH_REQUEST_MAX_BODY_BYTES:65536}
+    # Jackson streaming constraints for the shared MVC ObjectMapper. The string bound
+    # exceeds the one-time MFA QR data URI returned to clients while remaining well below
+    # the body limit.
+    max-nesting-depth: ${SECUREAUTH_REQUEST_MAX_NESTING_DEPTH:64}
+    max-string-length: ${SECUREAUTH_REQUEST_MAX_STRING_LENGTH:16384}
+    max-number-length: ${SECUREAUTH_REQUEST_MAX_NUMBER_LENGTH:100}

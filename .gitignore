@@ -1,0 +1,51 @@
+# Build output
+target/
+*.class
+
+# Frontend build output, dependencies, and local environment
+frontend/node_modules/
+frontend/dist/
+frontend/.vite/
+frontend/*.tsbuildinfo
+frontend/.env
+frontend/.env.*
+!frontend/.env.example
+
+# Secrets and local environment
+.env
+.env.*
+!.env.example
+!.env.docker.example
+secrets/
+*.pem
+!src/test/resources/keys/*.pem
+*.key
+*.p12
+*.jks
+*.keystore
+
+# IDE
+.idea/
+*.iml
+*.ipr
+*.iws
+.vscode/
+.settings/
+.classpath
+.project
+
+# Logs and OS files
+*.log
+logs/
+.DS_Store
+Thumbs.db
+
+# Test and tool output
+.mvn/timing.properties
+# Machine-specific Maven settings (local repository on E:)
+.mvn/maven.config
+dependency-reduced-pom.xml
+
+# Generated or accidental artifacts
+/org/
+/*.jar

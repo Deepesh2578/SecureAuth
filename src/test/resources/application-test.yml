@@ -1,0 +1,60 @@
+springdoc:
+  api-docs:
+    enabled: false
+  swagger-ui:
+    enabled: false
+
+secureauth:
+  jwt:
+    # Test-only 2048-bit key copied from src/test/resources into target/test-classes.
+    private-key-path: target/test-classes/keys/jwt-test-private.pem
+  auth:
+    refresh-cookie-secure: false
+    refresh-cookie-name: sa_rt
+    bcrypt-strength: 10
+  mfa:
+    lock-duration: 15m
+    challenge-ttl: 5m
+    cookie-name: sa_mfa
+    cookie-secure: false
+    cookie-same-site: Strict
+    cookie-path: /api/v1/auth
+  rate-limit:
+    login-per-ip:
+      limit: 1000
+      window: 1m
+    login-per-account:
+      limit: 1000
+      window: 1m
+    register-per-ip:
+      limit: 1000
+      window: 1h
+    mfa-challenge-per-ip:
+      limit: 1000
+      window: 1m
+    mfa-verify-per-ticket:
+      limit: 1000
+      window: 5m
+    mfa-enroll-per-user:
+      limit: 1000
+      window: 1h
+    mfa-manage-per-user:
+      limit: 1000
+      window: 1h
+    recovery-redeem-per-user:
+      limit: 1000
+      window: 1h
+    refresh-per-session:
+      limit: 1000
+      window: 1m
+  crypto:
+    # Test-only keys. Never use these values outside automated tests.
+    totp-enc-key: "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE="
+    totp-enc-key-id: test-v1
+    recovery-code-pepper: "AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI="
+  cors:
+    allowed-origins: http://localhost
+
+logging:
+  level:
+    com.secureauth: WARN
